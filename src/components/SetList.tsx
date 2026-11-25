@@ -47,6 +47,7 @@ export function SetList({ sets, dualMode, prevSets, onChange }: Props) {
                 placeholder={prev?.reps || 'Reps'}
                 autoComplete="off"
                 className={`${FIELD} flex-1`}
+
               />
               <input
                 aria-label={`Peso serie ${i + 1}`}
@@ -64,6 +65,17 @@ export function SetList({ sets, dualMode, prevSets, onChange }: Props) {
                 autoComplete="off"
                 className={`${FIELD} w-14 shrink-0`}
               />
+              <button
+                type="button"
+                onClick={() => updateSet(s.id, { completed: !s.completed })}
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border text-xs font-bold transition active:scale-95 ${s.completed
+                    ? 'border-emerald-500/40 bg-emerald-500/20 text-emerald-400'
+                    : 'border-white/10 bg-white/5 text-zinc-500 hover:text-zinc-300'
+                  }`}
+                title={s.completed ? 'Serie completada' : 'Marcar serie completada'}
+              >
+                ✓
+              </button>
               <button
                 onClick={() => removeSet(s.id)}
                 aria-label={`Quitar serie ${i + 1}`}

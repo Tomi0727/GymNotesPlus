@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { GripVertical, Trash2, Timer } from 'lucide-react';
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -7,6 +7,7 @@ import { ToggleSwitch } from './ToggleSwitch';
 import { ConfirmDialog } from './ConfirmDialog';
 import { SetList } from './SetList';
 import { ApproxSets } from './ApproxSets';
+import { triggerSetCompleteFeedback, triggerRestFinishedFeedback } from '@/lib/feedback';
 
 interface Props {
   exercise: Exercise;
@@ -21,6 +22,8 @@ export function ExerciseCard({ exercise, index, isFirstWeek,prev, onChange, onDe
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deactivating, setDeactivating] = useState(false);
   const [restTime, setRestTime] = useState<number | null>(null);
+  const restBarRef = useRef<HTMLDivElement>(null);
+  const defaultRest = exercise.restSeconds ?? 120;
   const { attributes, listeners, setNodeRef, transform, transition,
     isDragging } = useSortable({id: exercise.id});
 
@@ -33,11 +36,26 @@ export function ExerciseCard({ exercise, index, isFirstWeek,prev, onChange, onDe
     if (restTime === null || restTime <= 0) return;
 
     const timer = setInterval(() => {
-      setRestTime((prev) => (prev && prev > 1 ? prev - 1 : null));
+      setRestTime((prev) => {
+        if (prev === null) return null;
+        if (prev <= 1) {
+          triggerRestFinishedFeedback();
+          return null;
+        }
+        return prev - 1;
+      });
     }, 1000);
 
     return () => clearInterval(timer);
   }, [restTime]);
+  useEffect(() => {
+    if (restTime !== null && restBarRef.current) {
+      restBarRef.current.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+      });
+    }
+  }, [restTime !== null]);
 
   const formatTime = (seconds: number) => {
     const mins = Math.floor(seconds / 60);
@@ -80,9 +98,9 @@ export function ExerciseCard({ exercise, index, isFirstWeek,prev, onChange, onDe
 
         {/* Botón rápido de descanso */}
         <button
-          onClick={() => setRestTime(120)}
+          onClick={() => setRestTime(defaultRest)}
           className="flex items-center gap-1 rounded-lg bg-emerald-500/10 px-2 py-1 text-xs font-medium text-emerald-400 hover:bg-emerald-500/20 active:scale-95 transition-all"
-          title="Iniciar 2 min de descanso"
+          title="Iniciar descanso"
         >
           <Timer className="h-3.5 w-3.5" />
           <span>Descanso</span>
@@ -115,16 +133,14 @@ export function ExerciseCard({ exercise, index, isFirstWeek,prev, onChange, onDe
           dualMode={exercise.dualMode}
           prevSets={prev?.sets}
           onChange={(sets) => {
-            const newlyCompleted = sets.some(
-              (s, i) => {
-                const prevSet = exercise.sets[i];
-                const isFilledNow = s.reps.trim() !== "" && s.weight.trim() !== "";
-                const wasFilledBefore = prevSet 
-                ? prevSet.reps.trim() !== "" && prevSet.weight.trim() !== "" : false;
-                return isFilledNow && !wasFilledBefore;
-              }
-            );
-            if (newlyCompleted) setRestTime(120);
+            const newlyCompleted = sets.some((s) => {
+              const prevSet = exercise.sets.find((os) => os.id === s.id);
+              return Boolean(s.completed) && !prevSet?.completed;
+            });
+            if (newlyCompleted){
+              triggerSetCompleteFeedback();
+              setRestTime(defaultRest);
+            }
             onChange({ sets });
           }}
         />
@@ -137,7 +153,9 @@ export function ExerciseCard({ exercise, index, isFirstWeek,prev, onChange, onDe
 
         {/* Timer de descanso */}
         {restTime !== null && (
-          <div className="mt-3 flex items-center justify-between rounded-xl bg-emerald-500/10 border border-emerald-500/20 px-3.5 py-2 text-xs font-semibold text-emerald-400">
+          <div 
+          ref = {restBarRef}
+          className="mt-3 flex items-center justify-between rounded-xl bg-emerald-500/10 border border-emerald-500/20 px-3.5 py-2 text-xs font-semibold text-emerald-400">
             <div className="flex items-center gap-2">
               <span className="relative flex h-2 w-2">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
@@ -145,17 +163,45 @@ export function ExerciseCard({ exercise, index, isFirstWeek,prev, onChange, onDe
               </span>
               <span>Descanso</span>
             </div>
-            <div className="flex items-center gap-3">
-              <span className="font-mono text-sm font-bold text-white">{formatTime(restTime)}</span>
+            <div className="flex items-center gap-2">
               <button
+                type="button"
+                onClick = {() => { 
+                  const next = Math.max(15, defaultRest - 15);
+                  onChange({ restSeconds: next });
+                  setRestTime((prev) => (prev !== null ? Math.max(1 , prev -15) : null));
+                }}
+                className = "rounded-lg bg-white/5 px-2 py-0.5 text-[11px] font-bold text-zinc-300 hover:bg-white/10 active:scale-95"
+                >
+                -15s  
+              </button>
+              <span className="font-mono text-sm font-bold text-white min-w-[42px] text-center">
+                {formatTime(restTime)}
+              </span>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const next = Math.min(600, defaultRest + 15);
+                  onChange({ restSeconds: next });
+                  setRestTime((prev) => (prev !== null ? prev + 15 : null));
+                }}
+                className="rounded-lg bg-white/5 px-2 py-0.5 text-[11px] font-bold text-zinc-300 hover:bg-white/10 active:scale-95"
+              >
+                +15s
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setRestTime(null)}
-                className="text-zinc-500 hover:text-zinc-300 active:scale-95"
+                className="ml-1 text-zinc-500 hover:text-zinc-300 active:scale-95"
               >
                 ✕
               </button>
             </div>
           </div>
         )}
+        
 
 {/* Cuadro de notas agrandado */}
         <label className="block mt-4">
@@ -163,7 +209,7 @@ export function ExerciseCard({ exercise, index, isFirstWeek,prev, onChange, onDe
           <textarea
             value={exercise.notes || ''}
             onChange={(e) => onChange({ notes: e.target.value })}
-            placeholder={prev?.notes?.trim() || 'Cómo te sentiste, técnica, ajustes (sillón, RPE...)'}
+            placeholder={prev?.notes?.trim() || '¿Cómo te fue? (Toca la esquina inferior derecha para agrandar la caja de texto)'}
             rows={4}
             className="mt-1.5 h-24 w-full resize-y rounded-xl bg-zinc-900/90 px-3 py-2.5 text-xs leading-relaxed text-zinc-100 outline-none ring-1 ring-white/10 placeholder:text-zinc-600 focus:ring-emerald-500/50 transition-all"
           />

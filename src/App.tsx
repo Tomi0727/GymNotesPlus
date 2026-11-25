@@ -127,6 +127,7 @@ export default function App() {
               sets: e.sets.map((s) => ({ id: uid(), reps: '', weight: '', rpe: '' })),
               approxSets: e.approxSets.map((a) => ({ id: uid(), reps: '', weight: '' })),
               notes: '',
+              restSeconds: e.restSeconds,
             })),
         };
         return { ...d, weeks: [...d.weeks, newWeek] };

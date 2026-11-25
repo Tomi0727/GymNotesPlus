@@ -38,6 +38,7 @@ function importWeekFromLink(encodedData: string): Week | null {
         sets: Array.isArray(ex.sets) ? ex.sets : [],
         approxSets: Array.isArray(ex.approxSets) ? ex.approxSets : [],
         notes: ex.notes || '',
+        restSeconds: ex.restSeconds,
 
       })),
     };

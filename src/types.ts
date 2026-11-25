@@ -3,6 +3,7 @@ export interface SetEntry {
   reps: string;
   weight: string;
   rpe: string;
+  completed?: boolean;
 }
 
 export interface ApproxSet {
@@ -19,6 +20,7 @@ export interface Exercise {
   sets: SetEntry[];
   approxSets: ApproxSet[];
   notes: string;
+  restSeconds?: number;
 }
 
 export interface Week {

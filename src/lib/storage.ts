@@ -8,6 +8,7 @@ interface LegacyExercise {
   title?: string;
   dualMode?: boolean;
   notes?: string;
+  restSeconds?: number;
   setsReps?: string;
   load?: string;
   lightSetsReps?: string;
@@ -37,6 +38,7 @@ function migrateExercise(ex: LegacyExercise): Exercise {
     sets: ex.sets ?? legacySets(ex),
     approxSets: ex.approxSets ?? [],
     notes: ex.notes ?? '',
+    restSeconds: ex.restSeconds,
   };
 }
 
@@ -96,7 +98,7 @@ export function useAppData() {
 export function uid(): string {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 }
-import type { Week } from '@/types';
+
 
 // Exportar una semana a un archivo .json
 export const exportWeekToJSON = (week: Week, dayTitle: string) => {

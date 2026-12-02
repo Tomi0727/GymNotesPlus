@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { ArrowLeft, Trash2, RotateCcw, Calendar, Dumbbell, Layers, AlertTriangle } from 'lucide-react';
-import type { TrashItem, Exercise, Week, WorkoutDay } from '@/types';
+import type { TrashItem, Exercise, Week, WorkoutDay, SportActivity, SportDayEntry } from '@/types';
+import { getSportColor } from '@/lib/sportColors';
+import { SportIcon } from './SportIcons';
 import { ConfirmDialog } from './ConfirmDialog';
 
 interface Props {
@@ -24,6 +26,8 @@ function timeAgo(ts: number): string {
 
 function itemTitle(item: TrashItem): string {
   if (item.kind === 'day') return (item.data as WorkoutDay).title || 'Día sin título';
+  if (item.kind === 'sport') return (item.data as SportActivity).title || 'Actividad sin título';
+  if (item.kind === 'sportDay') return (item.data as SportDayEntry).label || 'Día sin nombre';
   if (item.kind === 'week') return (item.data as Week).label || 'Semana';
   return (item.data as Exercise).title || 'Ejercicio sin nombre';
 }
@@ -31,14 +35,26 @@ function itemTitle(item: TrashItem): string {
 function itemSubtitle(item: TrashItem): string {
   if (item.kind === 'day') {
     const d = item.data as WorkoutDay;
-    return `${d.weeks.length} ${d.weeks.length === 1 ? 'semana' : 'semanas'}`;
+    const count = d.weeks?.length ?? 0;
+    return `${count} ${count === 1 ? 'semana' : 'semanas'}`;
+  }
+  if (item.kind === 'sport') {
+    const s = item.data as SportActivity;
+    const count = s.weeks?.length ?? 0;
+    return `${count} ${count === 1 ? 'semana' : 'semanas'}`;
+  }
+  if (item.kind === 'sportDay') {
+    const sd = item.data as SportDayEntry;
+    const mins = Math.floor((sd.elapsedSeconds ?? 0) / 60);
+    return `${item.dayTitle ?? ''} · ${item.weekLabel ?? ''} · ${mins} min · ${sd.steps ?? 0} pasos`;
   }
   if (item.kind === 'week') {
     const w = item.data as Week;
-    return `${w.exercises.length} ${w.exercises.length === 1 ? 'ejercicio' : 'ejercicios'} · ${item.dayTitle ?? ''}`;
+    const count = w.exercises?.length ?? 0;
+    return `${count} ${count === 1 ? 'ejercicio' : 'ejercicios'} · ${item.dayTitle ?? ''}`;
   }
   const ex = item.data as Exercise;
-  const n = ex.sets.length;
+  const n = ex.sets?.length ?? 0;
   return `${item.dayTitle ?? ''} · ${item.weekLabel ?? ''} · ${n} ${n === 1 ? 'serie' : 'series'}`;
 }
 
@@ -46,18 +62,22 @@ const kindIcon = {
   day: Dumbbell,
   week: Calendar,
   exercise: Layers,
+  sportDay: Calendar,
 };
 
-const kindLabel = {
+const kindLabel: Record<TrashItem['kind'], string> = {
   day: 'Día',
   week: 'Semana',
   exercise: 'Ejercicio',
+  sport: 'Deporte',
+  sportDay: 'Día deporte',
 };
 
 const kindColor = {
   day: 'text-emerald-400 bg-emerald-500/15',
   week: 'text-sky-400 bg-sky-500/15',
   exercise: 'text-amber-400 bg-amber-500/15',
+  sportDay: 'text-sky-400 bg-sky-500/15',
 };
 
 export function TrashView({ trash, onBack, onRestore, onPermanentDelete, onEmptyTrash }: Props) {
@@ -79,7 +99,9 @@ export function TrashView({ trash, onBack, onRestore, onPermanentDelete, onEmpty
         </div>
         <div className="flex-1">
           <h1 className="text-xl font-bold tracking-tight text-white">Papelera</h1>
-          <p className="text-xs text-zinc-500">{trash.length} {trash.length === 1 ? 'elemento' : 'elementos'}</p>
+          <p className="text-xs text-zinc-500">
+            {trash.length} {trash.length === 1 ? 'elemento' : 'elementos'}
+          </p>
         </div>
         {trash.length > 0 && (
           <button
@@ -98,19 +120,36 @@ export function TrashView({ trash, onBack, onRestore, onPermanentDelete, onEmpty
             <Trash2 className="h-8 w-8 text-zinc-600" />
           </div>
           <p className="mt-4 text-base font-medium text-zinc-300">La papelera está vacía</p>
-          <p className="mt-1 text-sm text-zinc-500">Los elementos que elimines aparecerán aquí para recuperarlos.</p>
+          <p className="mt-1 text-sm text-zinc-500">
+            Los elementos que elimines aparecerán aquí para recuperarlos.
+          </p>
         </div>
       )}
 
       <div className="space-y-3">
         {trash.map((item) => {
-          const Icon = kindIcon[item.kind];
+          const sportTheme =
+            item.kind === 'sport' ? getSportColor((item.data as SportActivity).color) : null;
+          const Icon = item.kind !== 'sport' ? kindIcon[item.kind] : null;
+
           return (
             <div key={item.id} className="overflow-hidden rounded-2xl bg-zinc-800/60 ring-1 ring-white/5">
               <div className="flex items-center gap-3 p-4">
-                <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${kindColor[item.kind]}`}>
-                  <Icon className="h-4 w-4" />
-                </div>
+                {item.kind === 'sport' && sportTheme ? (
+                  <div
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${sportTheme.badgeBg} ${sportTheme.badgeText}`}
+                  >
+                    <SportIcon icon={(item.data as SportActivity).icon} className="h-4 w-4" />
+                  </div>
+                ) : (
+                  Icon && (
+                    <div
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${kindColor[item.kind as keyof typeof kindColor]}`}
+                    >
+                      <Icon className="h-4 w-4" />
+                    </div>
+                  )
+                )}
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[15px] font-semibold text-white">{itemTitle(item)}</p>
                   <p className="mt-0.5 truncate text-xs text-zinc-500">{itemSubtitle(item)}</p>
@@ -119,7 +158,7 @@ export function TrashView({ trash, onBack, onRestore, onPermanentDelete, onEmpty
               </div>
               <div className="flex gap-2 border-t border-white/5 px-4 py-2.5">
                 <span className="flex items-center rounded-md bg-zinc-700/50 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-zinc-400">
-                  {kindLabel[item.kind]}
+                  {kindLabel[item.kind] ?? 'Elemento'}
                 </span>
                 <div className="flex-1" />
                 <button
@@ -151,7 +190,10 @@ export function TrashView({ trash, onBack, onRestore, onPermanentDelete, onEmpty
           title="Vaciar papelera"
           message="Se borrarán permanentemente todos los elementos de la papelera. Esta acción no se puede deshacer."
           confirmLabel="Vaciar todo"
-          onConfirm={() => { onEmptyTrash(); setConfirmEmpty(false); }}
+          onConfirm={() => {
+            onEmptyTrash();
+            setConfirmEmpty(false);
+          }}
           onCancel={() => setConfirmEmpty(false)}
         />
       )}
@@ -161,7 +203,10 @@ export function TrashView({ trash, onBack, onRestore, onPermanentDelete, onEmpty
           title="Borrar definitivamente"
           message="Este elemento se eliminará para siempre y no podrá ser recuperado."
           confirmLabel="Borrar"
-          onConfirm={() => { onPermanentDelete(confirmDeleteItem); setConfirmDeleteItem(null); }}
+          onConfirm={() => {
+            onPermanentDelete(confirmDeleteItem);
+            setConfirmDeleteItem(null);
+          }}
           onCancel={() => setConfirmDeleteItem(null)}
         />
       )}

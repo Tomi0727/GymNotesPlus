@@ -1,8 +1,17 @@
 import { useCallback, useState } from 'react';
-import type { AppData, Exercise, TrashItem, Week, WorkoutDay } from '@/types';
+import type {
+  Exercise,
+  SportActivity,
+  SportDayEntry,
+  SportWeek,
+  TrashItem,
+  Week,
+  WorkoutDay,
+} from '@/types';
 import { useAppData, uid } from '@/lib/storage';
 import { DaysView } from '@/components/DaysView';
 import { DayDetail } from '@/components/DayDetail';
+import { SportDetail } from '@/components/SportDetail';
 import { TrashView } from '@/components/TrashView';
 import { Toast, type ToastState } from '@/components/Toast';
 
@@ -25,7 +34,9 @@ function restoreItem(days: WorkoutDay[], item: TrashItem): WorkoutDay[] | null {
     );
   }
 
-  const weekExists = days.some((d) => d.id === item.dayId && d.weeks.some((w) => w.id === item.weekId));
+  const weekExists = days.some(
+    (d) => d.id === item.dayId && d.weeks.some((w) => w.id === item.weekId),
+  );
   if (!weekExists) return null;
   return days.map((d) =>
     d.id !== item.dayId
@@ -44,6 +55,7 @@ function restoreItem(days: WorkoutDay[], item: TrashItem): WorkoutDay[] | null {
 export default function App() {
   const [data, setData] = useAppData();
   const [openDayId, setOpenDayId] = useState<string | null>(null);
+  const [openSportId, setOpenSportId] = useState<string | null>(null);
   const [view, setView] = useState<View>('days');
   const [toast, setToast] = useState<ToastState | null>(null);
 
@@ -57,6 +69,29 @@ export default function App() {
     setData((prev) => {
       const item = prev.trash.find((t) => t.id === trashId);
       if (!item) return prev;
+      if (item.kind === 'sport') {
+        const sports = insertAt(prev.sports, item.data as SportActivity, item.position);
+        return { ...prev, sports, trash: prev.trash.filter((t) => t.id !== trashId) };
+      }
+      if (item.kind === 'sportDay') {
+        const sportExists = prev.sports.some(
+          (s) => s.id === item.dayId && s.weeks.some((w) => w.id === item.weekId),
+        );
+        if (!sportExists) return prev;
+        const sports = prev.sports.map((s) =>
+          s.id !== item.dayId
+            ? s
+            : {
+                ...s,
+                weeks: s.weeks.map((w) =>
+                  w.id !== item.weekId
+                    ? w
+                    : { ...w, days: insertAt(w.days, item.data as SportDayEntry, item.position) },
+                ),
+              },
+        );
+        return { ...prev, sports, trash: prev.trash.filter((t) => t.id !== trashId) };
+      }
       const days = restoreItem(prev.days, item);
       if (!days) return prev;
       return { ...prev, days, trash: prev.trash.filter((t) => t.id !== trashId) };
@@ -77,7 +112,10 @@ export default function App() {
   };
 
   const renameDay = (id: string, title: string) => {
-    setData((prev) => ({ ...prev, days: prev.days.map((d) => (d.id === id ? { ...d, title } : d)) }));
+    setData((prev) => ({
+      ...prev,
+      days: prev.days.map((d) => (d.id === id ? { ...d, title } : d)),
+    }));
   };
 
   const deleteDay = (id: string) => {
@@ -89,21 +127,173 @@ export default function App() {
       return {
         ...prev,
         days: prev.days.filter((d) => d.id !== id),
-        trash: [{ id: trashId, kind: 'day', data: day, position, deletedAt: Date.now() }, ...prev.trash],
+        trash: [
+          { id: trashId, kind: 'day', data: day, position, deletedAt: Date.now() },
+          ...prev.trash,
+        ],
       };
     });
     if (openDayId === id) setOpenDayId(null);
     showToast('Día eliminado', () => restoreTrashItem(trashId));
   };
 
-  /* ---------- Week CRUD ---------- */
+  /* ---------- Sport CRUD ---------- */
+  const addSport = (title: string, color: string, icon: string) => {
+    setData((prev) => ({
+      ...prev,
+      sports: [...prev.sports, { id: uid(), title, color, icon, weeks: [] }],
+    }));
+  };
+
+  const renameSport = (id: string, title: string) => {
+    setData((prev) => ({
+      ...prev,
+      sports: prev.sports.map((s) => (s.id === id ? { ...s, title } : s)),
+    }));
+  };
+
+  const deleteSport = (id: string) => {
+    const trashId = uid();
+    setData((prev) => {
+      const position = prev.sports.findIndex((s) => s.id === id);
+      const sport = prev.sports[position];
+      if (!sport) return prev;
+      return {
+        ...prev,
+        sports: prev.sports.filter((s) => s.id !== id),
+        trash: [
+          { id: trashId, kind: 'sport', data: sport, position, deletedAt: Date.now() },
+          ...prev.trash,
+        ],
+      };
+    });
+    if (openSportId === id) setOpenSportId(null);
+    showToast('Deporte eliminado', () => restoreTrashItem(trashId));
+  };
+
+  const updateSportWeek = useCallback(
+    (sportId: string, week: SportWeek) => {
+      setData((prev) => ({
+        ...prev,
+        sports: prev.sports.map((s) => {
+          if (s.id !== sportId) return s;
+          const exists = s.weeks.some((w) => w.id === week.id);
+          return {
+            ...s,
+            weeks: exists ? s.weeks.map((w) => (w.id === week.id ? week : w)) : [...s.weeks, week],
+          };
+        }),
+      }));
+    },
+    [setData],
+  );
+
+  const completeSportWeek = (sportId: string, weekId: string) => {
+    setData((prev) => ({
+      ...prev,
+      sports: prev.sports.map((s) => {
+        if (s.id !== sportId) return s;
+        const week = s.weeks.find((w) => w.id === weekId);
+        if (!week) return s;
+        const newWeek: SportWeek = {
+          id: uid(),
+          label: `Semana ${s.weeks.length + 1}`,
+          days: week.days.map((d) => ({
+            id: uid(),
+            label: d.label,
+            elapsedSeconds: 0,
+            steps: 0,
+            restSeconds: d.restSeconds,
+            notes: '',
+            finished: false,
+          })),
+        };
+        return { ...s, weeks: [...s.weeks, newWeek] };
+      }),
+    }));
+  };
+
+  const deleteSportWeek = (sportId: string, weekId: string) => {
+    setData((prev) => ({
+      ...prev,
+      sports: prev.sports.map((s) =>
+        s.id === sportId ? { ...s, weeks: s.weeks.filter((w) => w.id !== weekId) } : s,
+      ),
+    }));
+  };
+
+  const deleteSportDay = (sportId: string, weekId: string, sportDayId: string) => {
+    const trashId = uid();
+    setData((prev) => {
+      const sport = prev.sports.find((s) => s.id === sportId);
+      const week = sport?.weeks.find((w) => w.id === weekId);
+      if (!sport || !week) return prev;
+      const position = week.days.findIndex((d) => d.id === sportDayId);
+      const sportDay = week.days[position];
+      if (!sportDay) return prev;
+
+      return {
+        ...prev,
+        sports: prev.sports.map((s) =>
+          s.id !== sportId
+            ? s
+            : {
+                ...s,
+                weeks: s.weeks.map((w) =>
+                  w.id !== weekId ? w : { ...w, days: w.days.filter((d) => d.id !== sportDayId) },
+                ),
+              },
+        ),
+        trash: [
+          {
+            id: trashId,
+            kind: 'sportDay',
+            data: sportDay,
+            dayId: sport.id,
+            dayTitle: sport.title,
+            weekId: week.id,
+            weekLabel: week.label,
+            position,
+            deletedAt: Date.now(),
+          },
+          ...prev.trash,
+        ],
+      };
+    });
+    showToast('Día eliminado', () => restoreTrashItem(trashId));
+  };
+
+  const reorderSportDays = (sportId: string, weekId: string, from: number, to: number) => {
+    setData((prev) => ({
+      ...prev,
+      sports: prev.sports.map((s) =>
+        s.id !== sportId
+          ? s
+          : {
+              ...s,
+              weeks: s.weeks.map((w) => {
+                if (w.id !== weekId) return w;
+                const days = [...w.days];
+                const [moved] = days.splice(from, 1);
+                days.splice(to, 0, moved);
+                return { ...w, days };
+              }),
+            },
+      ),
+    }));
+  };
+
+  /* ---------- Week CRUD (Gimnasio) ---------- */
   const updateWeek = (dayId: string, week: Week) => {
     setData((prev) => ({
       ...prev,
       days: prev.days.map((d) => {
         if (d.id !== dayId) return d;
         const exists = d.weeks.some((w) => w.id === week.id);
-        return { ...d, weeks: exists ? d.weeks.map((w) => (w.id === week.id ? week : w)) : [...d.weeks, week] };
+        return {
+          ...d,
+          weeks: exists ? d.weeks.map((w) => (w.id === week.id ? week : w)) : [...d.weeks, week],
+        };
       }),
     }));
   };
@@ -128,6 +318,8 @@ export default function App() {
               approxSets: e.approxSets.map((a) => ({ id: uid(), reps: '', weight: '' })),
               notes: '',
               restSeconds: e.restSeconds,
+              approxRestSeconds: e.approxRestSeconds,
+              hideApprox: e.hideApprox,
             })),
         };
         return { ...d, weeks: [...d.weeks, newWeek] };
@@ -145,9 +337,19 @@ export default function App() {
       if (!week) return prev;
       return {
         ...prev,
-        days: prev.days.map((d) => (d.id === dayId ? { ...d, weeks: d.weeks.filter((w) => w.id !== weekId) } : d)),
+        days: prev.days.map((d) =>
+          d.id === dayId ? { ...d, weeks: d.weeks.filter((w) => w.id !== weekId) } : d,
+        ),
         trash: [
-          { id: trashId, kind: 'week', data: week, dayId, dayTitle: day.title, position, deletedAt: Date.now() },
+          {
+            id: trashId,
+            kind: 'week',
+            data: week,
+            dayId,
+            dayTitle: day.title,
+            position,
+            deletedAt: Date.now(),
+          },
           ...prev.trash,
         ],
       };
@@ -217,6 +419,7 @@ export default function App() {
 
   /* ---------- Render ---------- */
   const openDay = data.days.find((d) => d.id === openDayId) || null;
+  const openSport = data.sports.find((s) => s.id === openSportId) || null;
 
   return (
     <div className="min-h-dvh bg-zinc-950 text-zinc-100 antialiased">
@@ -231,6 +434,17 @@ export default function App() {
           onDeleteWeek={(weekId) => deleteWeek(openDay.id, weekId)}
           onReorderExercises={(weekId, from, to) => reorderExercises(openDay.id, weekId, from, to)}
         />
+      ) : openSport ? (
+        <SportDetail
+          sport={openSport}
+          onBack={() => setOpenSportId(null)}
+          onRenameSport={(title) => renameSport(openSport.id, title)}
+          onUpdateWeek={(week) => updateSportWeek(openSport.id, week)}
+          onCompleteWeek={(weekId) => completeSportWeek(openSport.id, weekId)}
+          onDeleteWeek={(weekId) => deleteSportWeek(openSport.id, weekId)}
+          onDeleteSportDay={(weekId, sportDayId) => deleteSportDay(openSport.id, weekId, sportDayId)}
+          onReorderSportDays={(weekId, from, to) => reorderSportDays(openSport.id, weekId, from, to)}
+        />
       ) : view === 'trash' ? (
         <TrashView
           trash={data.trash}
@@ -242,11 +456,16 @@ export default function App() {
       ) : (
         <DaysView
           days={data.days}
+          sports={data.sports}
           trashCount={data.trash.length}
           onOpenDay={setOpenDayId}
           onAddDay={addDay}
           onDeleteDay={deleteDay}
           onRenameDay={renameDay}
+          onOpenSport={setOpenSportId}
+          onAddSport={addSport}
+          onDeleteSport={deleteSport}
+          onRenameSport={renameSport}
           onOpenTrash={() => setView('trash')}
         />
       )}

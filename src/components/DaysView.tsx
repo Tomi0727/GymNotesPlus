@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Dumbbell, Plus, Trash2, ChevronRight, Calendar, Globe, Check } from 'lucide-react';
 import type { SportActivity, WorkoutDay } from '@/types';
 import { SPORT_COLORS, getSportColor } from '@/lib/sportColors';
@@ -52,6 +52,8 @@ export function DaysView({
   const [editingSportId, setEditingSportId] = useState<string | null>(null);
   const [editSportTitle, setEditSportTitle] = useState('');
   const [confirmSportId, setConfirmSportId] = useState<string | null>(null);
+  const [highlightStylePicker, setHighlightStylePicker] = useState(false);
+  const stylePickerRef = useRef<HTMLDivElement>(null);
 
   const submitNew = () => {
     const title = newTitle.trim();
@@ -327,81 +329,108 @@ export function DaysView({
             <p className="mb-2 text-xs font-semibold text-zinc-300">{t.newActivityTitle}</p>
             <input
               autoFocus
+              enterKeyHint="next"
               value={newSportTitle}
               onChange={(e) => setNewSportTitle(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') submitNewSport();
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  e.currentTarget.blur();
+                  setHighlightStylePicker(true);
+                  window.setTimeout(() => {
+                    stylePickerRef.current?.scrollIntoView({
+                      behavior: 'smooth',
+                      block: 'center',
+                    });
+                  }, 120);
+                  window.setTimeout(() => {
+                    setHighlightStylePicker(false);
+                  }, 900);
+                }
                 if (e.key === 'Escape') setAddingSport(false);
               }}
               placeholder={t.newActivityPlaceholder}
               className="w-full rounded-lg bg-zinc-950 px-3 py-2.5 text-sm text-white outline-none ring-1 ring-white/10 focus:ring-emerald-500/50"
             />
 
-            {/* Selector de ícono */}
-            <div className="mt-3">
-              <p className="mb-2 text-[11px] font-medium uppercase tracking-wide text-zinc-400">
-                {t.iconLabel}
-              </p>
-              <div className="grid grid-cols-4 gap-2">
-                {SPORT_ICON_OPTIONS.map((opt) => {
-                  const selected = newSportIcon === opt.id;
-                  const label = t[opt.labelKey];
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setNewSportIcon(opt.id)}
-                      title={label}
-                      aria-label={label}
-                      className={`flex flex-col items-center justify-center gap-1 rounded-xl py-2 text-[10px] font-medium transition-all active:scale-95 ${
-                        selected
-                          ? `${selectedTheme.cardBg} ${selectedTheme.badgeText} ring-1 ${selectedTheme.cardRing}`
-                          : 'bg-zinc-950/80 text-zinc-400 ring-1 ring-white/5 hover:text-zinc-200'
-                      }`}
-                    >
-                      <SportIcon icon={opt.id} className="h-4 w-4" />
-                      <span className="max-w-full truncate px-1">{label}</span>
-                    </button>
-                  );
-                })}
+            {/* Contenedor de ícono + color con efecto de enfoque al apretar Enter */}
+            <div
+              ref={stylePickerRef}
+              className={`mt-3 rounded-xl p-2 transition-all duration-300 ${
+                highlightStylePicker
+                  ? 'scale-[1.02] bg-zinc-950/70 ring-2 ring-emerald-400/70'
+                  : 'ring-1 ring-transparent'
+              }`}
+            >
+              {/* Selector de ícono */}
+              <div>
+                <p className="mb-2 text-[11px] font-medium uppercase tracking-wide text-zinc-400">
+                  {t.iconLabel}
+                </p>
+                <div className="grid grid-cols-4 gap-2">
+                  {SPORT_ICON_OPTIONS.map((opt) => {
+                    const selected = newSportIcon === opt.id;
+                    const label = t[opt.labelKey];
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setNewSportIcon(opt.id)}
+                        title={label}
+                        aria-label={label}
+                        className={`flex flex-col items-center justify-center gap-1 rounded-xl py-2 text-[10px] font-medium transition-all active:scale-95 ${
+                          selected
+                            ? `${selectedTheme.cardBg} ${selectedTheme.badgeText} ring-1 ${selectedTheme.cardRing}`
+                            : 'bg-zinc-950/80 text-zinc-400 ring-1 ring-white/5 hover:text-zinc-200'
+                        }`}
+                      >
+                        <SportIcon icon={opt.id} className="h-4 w-4" />
+                        <span className="max-w-full truncate px-1">{label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
 
-            {/* Selector de color */}
-            <div className="mt-3">
-              <p className="mb-2 text-[11px] font-medium uppercase tracking-wide text-zinc-400">
-                {t.colorLabel}
-              </p>
-              <div className="grid grid-cols-6 gap-2">
-                {SPORT_COLORS.map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => setNewSportColor(c.id)}
-                    title={c.label}
-                    aria-label={c.label}
-                    className={`flex h-9 w-full items-center justify-center rounded-xl transition-transform active:scale-95 ${
-                      c.swatch
-                    } ${
-                      newSportColor === c.id
-                        ? 'scale-105 ring-2 ring-white ring-offset-2 ring-offset-zinc-900'
-                        : 'opacity-75 hover:opacity-100'
-                    }`}
-                  />
-                ))}
+              {/* Selector de color */}
+              <div className="mt-3">
+                <p className="mb-2 text-[11px] font-medium uppercase tracking-wide text-zinc-400">
+                  {t.colorLabel}
+                </p>
+                <div className="grid grid-cols-6 gap-2">
+                  {SPORT_COLORS.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => setNewSportColor(c.id)}
+                      title={c.label}
+                      aria-label={c.label}
+                      className={`flex h-9 w-full items-center justify-center rounded-xl transition-transform active:scale-95 ${
+                        c.swatch
+                      } ${
+                        newSportColor === c.id
+                          ? 'scale-105 ring-2 ring-white ring-offset-2 ring-offset-zinc-900'
+                          : 'opacity-75 hover:opacity-100'
+                      }`}
+                    />
+                  ))}
+                </div>
               </div>
             </div>
 
             <div className="mt-3 flex gap-2">
               <button
+                type="button"
                 onClick={() => setAddingSport(false)}
                 className="flex-1 rounded-lg bg-zinc-800 py-2 text-sm font-medium text-zinc-300 active:bg-zinc-700"
               >
                 {t.cancel}
               </button>
               <button
+                type="button"
                 onClick={submitNewSport}
-                className="flex-1 rounded-lg bg-emerald-500 py-2 text-sm font-semibold text-white active:bg-emerald-600"
+                disabled={!newSportTitle.trim()}
+                className="flex-1 rounded-lg bg-emerald-500 py-2 text-sm font-semibold text-white transition-opacity active:bg-emerald-600 disabled:opacity-40"
               >
                 {t.add}
               </button>

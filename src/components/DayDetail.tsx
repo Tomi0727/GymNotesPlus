@@ -2,8 +2,17 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Plus, CheckCircle2, Pencil, Trash2, Download, Upload } from 'lucide-react';
 import type { WorkoutDay, Exercise, Week } from '@/types';
 import { uid } from '@/lib/storage';
-import { DndContext, closestCenter, PointerSensor, TouchSensor, useSensor, useSensors, type DragEndEvent} from "@dnd-kit/core";
-import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { useI18n } from '@/lib/i18n';
+import {
+  DndContext,
+  closestCenter,
+  PointerSensor,
+  TouchSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core';
+import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { ExerciseCard } from './ExerciseCard';
 import { ConfirmDialog } from './ConfirmDialog';
 
@@ -39,7 +48,6 @@ function importWeekFromLink(encodedData: string): Week | null {
         approxSets: Array.isArray(ex.approxSets) ? ex.approxSets : [],
         notes: ex.notes || '',
         restSeconds: ex.restSeconds,
-
       })),
     };
   } catch (err) {
@@ -73,6 +81,7 @@ export function DayDetail({
   onDeleteWeek,
   onReorderExercises,
 }: Props) {
+  const { t } = useI18n();
   const [activeWeekIdx, setActiveWeekIdx] = useState(day.weeks.length - 1);
   const [renaming, setRenaming] = useState(false);
   const [titleDraft, setTitleDraft] = useState(day.title);
@@ -95,11 +104,11 @@ export function DayDetail({
   const isFirstWeek = activeWeekIdx === 0;
 
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: {distance: 5 }, }),
-    useSensor(TouchSensor, {activationConstraint: {delay: 250, tolerance: 5}, })
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } }),
   );
   const HandleDragEnd = (event: DragEndEvent) => {
-    const {active, over} = event;
+    const { active, over } = event;
     if (!activeWeek || !over || active.id === over.id) return;
     const fromIndex = activeWeek.exercises.findIndex((ex) => ex.id === active.id);
     const toIndex = activeWeek.exercises.findIndex((ex) => ex.id === over.id);
@@ -108,9 +117,9 @@ export function DayDetail({
     }
   };
   const findPrevExercise = (title: string): Exercise | undefined => {
-    const t = title.trim().toLowerCase();
-    if (!prevWeek || !t) return undefined;
-    return prevWeek.exercises.find((e) => e.title.trim().toLowerCase() === t);
+    const trimmed = title.trim().toLowerCase();
+    if (!prevWeek || !trimmed) return undefined;
+    return prevWeek.exercises.find((e) => e.title.trim().toLowerCase() === trimmed);
   };
 
   const updateExercise = (exId: string, patch: Partial<Exercise>) => {
@@ -127,8 +136,8 @@ export function DayDetail({
   };
 
   const commitRename = () => {
-    const t = titleDraft.trim();
-    if (t) onRenameDay(t);
+    const trimmed = titleDraft.trim();
+    if (trimmed) onRenameDay(trimmed);
     setRenaming(false);
   };
 
@@ -140,11 +149,11 @@ export function DayDetail({
           <button
             onClick={onBack}
             className="-ml-1 rounded-xl p-2 text-zinc-400 transition-colors active:text-white"
-            aria-label="Volver"
+            aria-label={t.backAria}
           >
             <ArrowLeft className="h-5 w-5" />
           </button>
-          
+
           {renaming ? (
             <input
               autoFocus
@@ -167,7 +176,7 @@ export function DayDetail({
                 setRenaming(true);
               }}
               className="rounded-xl p-2 text-zinc-500 transition-colors active:text-emerald-400"
-              aria-label="Renombrar día"
+              aria-label={t.renameDayAria}
             >
               <Pencil className="h-4 w-4" />
             </button>
@@ -196,57 +205,57 @@ export function DayDetail({
                 </button>
               ))}
             </div>
-            
+
             <button
               onClick={async () => {
-                const activeWeek = day.weeks[activeWeekIdx];
-                if (activeWeek) {
-                  const ok = await exportWeekToLink(activeWeek);
+                const current = day.weeks[activeWeekIdx];
+                if (current) {
+                  const ok = await exportWeekToLink(current);
                   if (ok) {
-                    alert('¡Código de la semana copiado al portapapeles!');
+                    alert(t.exportSuccess);
                   } else {
-                    alert('No se pudo copiar el código.');
+                    alert(t.exportError);
                   }
                 }
               }}
-              className="shrink-0 flex items-center gap-1.5 rounded-full bg-zinc-800/70 px-3 py-1.5 text-xs font-medium text-zinc-300 hover:text-emerald-400 transition-colors active:scale-95"
-              title="Copiar código para exportar"
+              className="flex shrink-0 items-center gap-1.5 rounded-full bg-zinc-800/70 px-3 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:text-emerald-400 active:scale-95"
+              title={t.exportTitle}
             >
               <Download className="h-4 w-4" />
-              <span>Exportar</span>
+              <span>{t.exportBtn}</span>
             </button>
 
-           <button
-  onClick={() => {
-    const code = prompt('Pegá el código de la semana aquí:');
-    if (!code) return;
+            <button
+              onClick={() => {
+                const code = prompt(t.importPrompt);
+                if (!code) return;
 
-    const importedWeek = importWeekFromLink(code);
-    if (!importedWeek) {
-      alert('El código ingresado no es válido.');
-      return;
-    }
+                const importedWeek = importWeekFromLink(code);
+                if (!importedWeek) {
+                  alert(t.importInvalid);
+                  return;
+                }
 
-    const activeWeek = day.weeks[activeWeekIdx];
-    if (activeWeek) {
-      importedWeek.id = activeWeek.id;
-    }
-    importedWeek.label = activeWeek ? activeWeek.label : `Semana ${day.weeks.length + 1}`;
+                const current = day.weeks[activeWeekIdx];
+                if (current) {
+                  importedWeek.id = current.id;
+                }
+                importedWeek.label = current ? current.label : t.weekDefaultLabel(day.weeks.length + 1);
 
-    onUpdateWeek(importedWeek);
-    alert('¡Semana importada con éxito!');
-  }}
-  className="shrink-0 flex items-center gap-1.5 rounded-full bg-zinc-800/70 px-3 py-1.5 text-xs font-medium text-zinc-300 hover:text-emerald-400 transition-colors active:scale-95"
-  title="Importar semana desde código"
->
-  <Upload className="h-4 w-4" />
-  <span>Importar</span>
-</button>
+                onUpdateWeek(importedWeek);
+                alert(t.importSuccess);
+              }}
+              className="flex shrink-0 items-center gap-1.5 rounded-full bg-zinc-800/70 px-3 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:text-emerald-400 active:scale-95"
+              title={t.importTitle}
+            >
+              <Upload className="h-4 w-4" />
+              <span>{t.importBtn}</span>
+            </button>
 
             <button
               onClick={() => setConfirmDeleteWeek(true)}
               className="shrink-0 rounded-full bg-zinc-800/70 p-2 text-zinc-500 transition-colors active:text-red-400"
-              aria-label="Eliminar semana"
+              aria-label={t.deleteWeekAria}
             >
               <Trash2 className="h-4 w-4" />
             </button>
@@ -258,16 +267,16 @@ export function DayDetail({
       <div className="px-4">
         {day.weeks.length === 0 && (
           <div className="mt-24 flex flex-col items-center text-center">
-            <p className="text-base font-medium text-zinc-300">Aún no hay semanas</p>
-            <p className="mt-1 text-sm text-zinc-500">Crea tu primera semana para empezar a registrar.</p>
+            <p className="text-base font-medium text-zinc-300">{t.noWeeksTitle}</p>
+            <p className="mt-1 text-sm text-zinc-500">{t.noWeeksGymSub}</p>
             <button
               onClick={() => {
-                onUpdateWeek({ id: uid(), label: 'Semana 1', exercises: [] });
+                onUpdateWeek({ id: uid(), label: t.weekDefaultLabel(1), exercises: [] });
                 setActiveWeekIdx(0);
               }}
               className="mt-6 flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-white active:bg-emerald-600"
             >
-              <Plus className="h-4 w-4" /> Crear Semana 1
+              <Plus className="h-4 w-4" /> {t.createWeek1}
             </button>
           </div>
         )}
@@ -302,21 +311,21 @@ export function DayDetail({
               onClick={addExercise}
               className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-zinc-700 py-3.5 text-sm font-medium text-zinc-400 transition-colors active:border-emerald-500/50 active:text-emerald-400"
             >
-              <Plus className="h-4 w-4" /> Añadir ejercicio
+              <Plus className="h-4 w-4" /> {t.addExercise}
             </button>
             {activeWeek.exercises.length > 1 && (
-              <p className="mt-2 text-center text-[11px] text-zinc-600">
-                Para reordenar ejercicios, mantené presionado el ícono de agarre (a la izquierda del nombre) y arrastrá hacia arriba o abajo.
-              </p>
+              <p className="mt-2 text-center text-[11px] text-zinc-600">{t.reorderGymHint}</p>
             )}
 
             <div className="mt-6 rounded-2xl bg-gradient-to-br from-emerald-500/15 to-emerald-500/5 p-4 ring-1 ring-emerald-500/20">
               <div className="flex items-start gap-3">
                 <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-400" />
                 <div className="flex-1">
-                  <p className="text-sm font-semibold text-white">Completar {activeWeek.label}</p>
+                  <p className="text-sm font-semibold text-white">
+                    {t.completeWeekTitle(activeWeek.label)}
+                  </p>
                   <p className="mt-0.5 text-xs leading-relaxed text-zinc-400">
-                    Crea la siguiente semana copiando los ejercicios y su estructura de series, con los campos en blanco.
+                    {t.completeGymWeekSub}
                   </p>
                 </div>
               </div>
@@ -327,7 +336,7 @@ export function DayDetail({
                 }}
                 className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 py-2.5 text-sm font-bold text-white transition-all active:scale-[0.98] active:bg-emerald-600"
               >
-                <CheckCircle2 className="h-4 w-4" /> Completar Semana
+                <CheckCircle2 className="h-4 w-4" /> {t.completeWeekBtn}
               </button>
             </div>
           </>
@@ -336,9 +345,9 @@ export function DayDetail({
 
       {confirmDeleteWeek && activeWeek && (
         <ConfirmDialog
-          title="Eliminar semana"
-          message={`Se borrará "${activeWeek.label}" con todos sus ejercicios. Podrás recuperarla desde la papelera.`}
-          confirmLabel="Eliminar"
+          title={t.deleteWeekTitle}
+          message={t.deleteGymWeekMsg(activeWeek.label)}
+          confirmLabel={t.delete}
           onConfirm={() => {
             onDeleteWeek(activeWeek.id);
             setConfirmDeleteWeek(false);

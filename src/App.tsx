@@ -9,6 +9,8 @@ import type {
   WorkoutDay,
 } from '@/types';
 import { useAppData, uid } from '@/lib/storage';
+import { I18nProvider, useI18n } from '@/lib/i18n';
+import { LanguageWelcome } from '@/components/LanguageWelcome';
 import { DaysView } from '@/components/DaysView';
 import { DayDetail } from '@/components/DayDetail';
 import { SportDetail } from '@/components/SportDetail';
@@ -52,7 +54,8 @@ function restoreItem(days: WorkoutDay[], item: TrashItem): WorkoutDay[] | null {
   );
 }
 
-export default function App() {
+function AppContent() {
+  const { hasChosenLang, t } = useI18n();
   const [data, setData] = useAppData();
   const [openDayId, setOpenDayId] = useState<string | null>(null);
   const [openSportId, setOpenSportId] = useState<string | null>(null);
@@ -64,6 +67,7 @@ export default function App() {
   };
   const dismissToast = useCallback(() => setToast(null), []);
 
+ 
   /* ---------- Trash ---------- */
   const restoreTrashItem = (trashId: string) => {
     setData((prev) => {
@@ -134,7 +138,7 @@ export default function App() {
       };
     });
     if (openDayId === id) setOpenDayId(null);
-    showToast('Día eliminado', () => restoreTrashItem(trashId));
+    showToast(t.toastDayDeleted, () => restoreTrashItem(trashId));
   };
 
   /* ---------- Sport CRUD ---------- */
@@ -168,7 +172,7 @@ export default function App() {
       };
     });
     if (openSportId === id) setOpenSportId(null);
-    showToast('Deporte eliminado', () => restoreTrashItem(trashId));
+    showToast(t.toastSportDeleted, () => restoreTrashItem(trashId));
   };
 
   const updateSportWeek = useCallback(
@@ -197,7 +201,7 @@ export default function App() {
         if (!week) return s;
         const newWeek: SportWeek = {
           id: uid(),
-          label: `Semana ${s.weeks.length + 1}`,
+          label: t.weekDefaultLabel(s.weeks.length + 1),
           days: week.days.map((d) => ({
             id: uid(),
             label: d.label,
@@ -260,7 +264,7 @@ export default function App() {
         ],
       };
     });
-    showToast('Día eliminado', () => restoreTrashItem(trashId));
+    showToast(t.toastSportDayDeleted, () => restoreTrashItem(trashId));
   };
 
   const reorderSportDays = (sportId: string, weekId: string, from: number, to: number) => {
@@ -307,7 +311,7 @@ export default function App() {
         if (!week) return d;
         const newWeek: Week = {
           id: uid(),
-          label: `Semana ${d.weeks.length + 1}`,
+          label: t.weekDefaultLabel(d.weeks.length + 1),
           exercises: week.exercises
             .filter((e) => e.title.trim())
             .map((e) => ({
@@ -354,7 +358,7 @@ export default function App() {
         ],
       };
     });
-    showToast('Semana eliminada', () => restoreTrashItem(trashId));
+    showToast(t.toastWeekDeleted, () => restoreTrashItem(trashId));
   };
 
   const reorderExercises = (dayId: string, weekId: string, from: number, to: number) => {
@@ -414,12 +418,15 @@ export default function App() {
         ],
       };
     });
-    showToast('Ejercicio eliminado', () => restoreTrashItem(trashId));
+    showToast(t.toastExerciseDeleted, () => restoreTrashItem(trashId));
   };
 
   /* ---------- Render ---------- */
   const openDay = data.days.find((d) => d.id === openDayId) || null;
   const openSport = data.sports.find((s) => s.id === openSportId) || null;
+  if (!hasChosenLang) {
+  return <LanguageWelcome />;
+}
 
   return (
     <div className="min-h-dvh bg-zinc-950 text-zinc-100 antialiased">
@@ -472,5 +479,13 @@ export default function App() {
 
       <Toast toast={toast} onDismiss={dismissToast} />
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <I18nProvider>
+      <AppContent />
+    </I18nProvider>
   );
 }

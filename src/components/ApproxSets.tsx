@@ -1,6 +1,7 @@
 import { Plus, X, EyeOff, Eye } from 'lucide-react';
 import type { ApproxSet } from '@/types';
 import { uid } from '@/lib/storage';
+import { useI18n } from '@/lib/i18n';
 import { RestInput, formatRestMMSS } from './RestInput';
 
 const MAX_APPROX_SETS = 10;
@@ -27,6 +28,7 @@ export function ApproxSets({
   onChangeRestSeconds,
   onChange,
 }: Props) {
+  const { t } = useI18n();
   const updateApprox = (id: string, patch: Partial<ApproxSet>) =>
     onChange(approx.map((a) => (a.id === id ? { ...a, ...patch } : a)));
   const removeApprox = (id: string) => onChange(approx.filter((a) => a.id !== id));
@@ -39,7 +41,7 @@ export function ApproxSets({
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
-            Series de aproximación
+            {t.approxSetsTitle}
           </span>
           {!hidden && (
             <span className="text-[11px] font-medium text-zinc-600">
@@ -54,8 +56,8 @@ export function ApproxSets({
               seconds={approxRestSeconds}
               defaultSeconds={60}
               onChange={onChangeRestSeconds}
-              ariaLabel="Tiempo de descanso en aproximación"
-              title="Descanso tras serie de aproximación"
+              ariaLabel={t.approxRestAria}
+              title={t.approxRestTitle}
               variant="zinc"
             />
           )}
@@ -63,19 +65,19 @@ export function ApproxSets({
           <button
             type="button"
             onClick={onToggleHidden}
-            aria-label={hidden ? 'Mostrar series de aproximación' : 'Ocultar series de aproximación'}
-            title={hidden ? 'Mostrar series de aproximación' : 'Ocultar series de aproximación'}
+            aria-label={hidden ? t.showApproxAria : t.hideApproxAria}
+            title={hidden ? t.showApproxAria : t.hideApproxAria}
             className="flex items-center gap-1 rounded-lg bg-zinc-900/80 px-2 py-1 text-[11px] font-medium text-zinc-400 ring-1 ring-white/5 transition-colors hover:text-zinc-200 active:scale-95"
           >
             {hidden ? (
               <>
                 <Eye className="h-3 w-3 text-emerald-400" />
-                <span>Mostrar ({approx.length})</span>
+                <span>{t.showCount(approx.length)}</span>
               </>
             ) : (
               <>
                 <EyeOff className="h-3 w-3" />
-                <span>Ocultar</span>
+                <span>{t.hide}</span>
               </>
             )}
           </button>
@@ -98,32 +100,32 @@ export function ApproxSets({
                 <button
                   type="button"
                   onClick={() => removeApprox(a.id)}
-                  aria-label={`Quitar aproximación ${i + 1}`}
+                  aria-label={`${t.delete} ${i + 1}`}
                   className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-zinc-700 text-zinc-300 transition-colors active:bg-red-500"
                 >
                   <X className="h-2.5 w-2.5" />
                 </button>
                 <input
-                  aria-label={`Repeticiones aproximación ${i + 1}`}
+                  aria-label={`${t.approxRepsPlaceholder} ${i + 1}`}
                   value={a.reps}
                   onChange={(e) => updateApprox(a.id, { reps: e.target.value })}
-                  placeholder={prev?.reps || 'reps'}
+                  placeholder={prev?.reps || t.approxRepsPlaceholder}
                   autoComplete="off"
                   className={TILE_INPUT}
                 />
                 <div className="h-px bg-white/5" />
                 <input
-                  aria-label={`Peso aproximación ${i + 1}`}
+                  aria-label={`${t.approxWeightPlaceholder} ${i + 1}`}
                   value={a.weight}
                   onChange={(e) => updateApprox(a.id, { weight: e.target.value })}
-                  placeholder={prev?.weight || 'peso'}
+                  placeholder={prev?.weight || t.approxWeightPlaceholder}
                   autoComplete="off"
                   className={TILE_INPUT}
                 />
                 <button
                   type="button"
                   onClick={() => updateApprox(a.id, { completed: !a.completed })}
-                  title={`Completar serie (descanso ${formatRestMMSS(restValue)})`}
+                  title={t.completeApproxTitle(formatRestMMSS(restValue))}
                   className={`mt-0.5 flex h-5 w-full items-center justify-center rounded-md text-[10px] font-bold transition active:scale-95 ${
                     a.completed
                       ? 'bg-emerald-500/25 text-emerald-300'
@@ -140,7 +142,7 @@ export function ApproxSets({
             <button
               type="button"
               onClick={addApprox}
-              aria-label="Agregar serie de aproximación"
+              aria-label={t.addApproxAria}
               className="flex min-h-[82px] items-center justify-center rounded-xl border border-dashed border-zinc-700 text-emerald-400/80 transition-colors active:border-emerald-500/50 active:bg-emerald-500/10"
             >
               <Plus className="h-4 w-4" />

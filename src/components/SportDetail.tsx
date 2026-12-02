@@ -34,34 +34,14 @@ import { CSS } from '@dnd-kit/utilities';
 import type { SportActivity, SportDayEntry, SportWeek } from '@/types';
 import { uid } from '@/lib/storage';
 import { getSportColor, type SportColorTheme } from '@/lib/sportColors';
+import { useI18n } from '@/lib/i18n';
 import { SportIcon } from './SportIcons';
 import { RestInput, formatRestMMSS } from './RestInput';
 import { ConfirmDialog } from './ConfirmDialog';
 import { triggerRestFinishedFeedback, triggerSetCompleteFeedback } from '@/lib/feedback';
 
-const DEFAULT_WEEK_DAYS = [
-  'Lunes',
-  'Martes',
-  'Miércoles',
-  'Jueves',
-  'Viernes',
-  'Sábado',
-  'Domingo',
-];
-
-function createDefaultSportDays(templateDays?: SportDayEntry[]): SportDayEntry[] {
-  if (templateDays && templateDays.length > 0) {
-    return templateDays.map((d) => ({
-      id: uid(),
-      label: d.label,
-      elapsedSeconds: 0,
-      steps: 0,
-      restSeconds: d.restSeconds,
-      notes: '',
-      finished: false,
-    }));
-  }
-  return DEFAULT_WEEK_DAYS.map((label) => ({
+function createDefaultSportDays(dayLabels: readonly string[]): SportDayEntry[] {
+  return dayLabels.map((label) => ({
     id: uid(),
     label,
     elapsedSeconds: 0,
@@ -131,6 +111,7 @@ function SortableSportDayCard({
   onFinish,
   onRequestDelete,
 }: DayCardProps) {
+  const { t } = useI18n();
   const [editingLabel, setEditingLabel] = useState(false);
   const [labelDraft, setLabelDraft] = useState(day.label);
 
@@ -159,13 +140,12 @@ function SortableSportDayCard({
           : 'bg-zinc-800/60 ring-white/10'
       }`}
     >
-      {/* Header de la tarjeta: grip horizontal + nombre editable + descanso + borrar */}
+      {/* Header de la tarjeta */}
       <div className="flex items-center gap-1.5 border-b border-white/5 px-3 py-2.5">
         <div
           {...attributes}
           {...listeners}
           className="flex cursor-grab touch-none select-none items-center rounded-lg py-1 pr-0.5 active:cursor-grabbing"
-          title="Mantener y arrastrar para reordenar"
         >
           <GripVertical className="h-4 w-4 shrink-0 text-zinc-500" aria-hidden />
         </div>
@@ -192,7 +172,7 @@ function SortableSportDayCard({
               setEditingLabel(true);
             }}
             className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
-            title="Toca para editar el nombre del día"
+            title={t.editDayNameTitle}
           >
             <span className="truncate text-[15px] font-bold text-white">{day.label}</span>
             <Pencil className="h-3 w-3 shrink-0 text-zinc-500" />
@@ -205,15 +185,15 @@ function SortableSportDayCard({
             seconds={day.restSeconds}
             defaultSeconds={60}
             onChange={(restSeconds) => onUpdate({ restSeconds })}
-            ariaLabel="Descanso"
-            title="Descanso editable"
+            ariaLabel={t.rest}
+            title={t.rest}
             variant="emerald"
           />
           <button
             type="button"
             onClick={() => onStartRest(dayRest)}
             className="flex items-center justify-center border-l border-emerald-500/20 px-2 py-1.5 text-emerald-400 hover:bg-emerald-500/20 active:scale-95"
-            title="Iniciar descanso"
+            title={t.startRest}
           >
             <Play className="h-3 w-3 fill-current" />
           </button>
@@ -223,7 +203,7 @@ function SortableSportDayCard({
           <button
             type="button"
             onClick={onRequestDelete}
-            aria-label="Eliminar día"
+            aria-label={t.deleteDayAria}
             className="shrink-0 rounded-lg p-1 text-zinc-600 transition-colors active:text-red-400"
           >
             <Trash2 className="h-4 w-4" />
@@ -238,7 +218,7 @@ function SortableSportDayCard({
           <div className="flex items-center justify-between">
             <div>
               <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
-                Tiempo de actividad
+                {t.activityTime}
               </p>
               <p className="mt-0.5 font-mono text-2xl font-black text-white">
                 {formatDuration(day.elapsedSeconds)}
@@ -256,7 +236,7 @@ function SortableSportDayCard({
                       finished: false,
                     })
                   }
-                  title="Reiniciar contador"
+                  title={t.resetCounterTitle}
                   className="rounded-xl bg-zinc-800 p-2.5 text-zinc-400 active:text-white"
                 >
                   <RotateCcw className="h-4 w-4" />
@@ -273,12 +253,12 @@ function SortableSportDayCard({
                 {isRunning ? (
                   <>
                     <Pause className="h-3.5 w-3.5 fill-current" />
-                    <span>Pausar</span>
+                    <span>{t.pause}</span>
                   </>
                 ) : (
                   <>
                     <Play className="h-3.5 w-3.5 fill-current" />
-                    <span>{day.elapsedSeconds > 0 ? 'Reanudar' : 'Iniciar actividad'}</span>
+                    <span>{day.elapsedSeconds > 0 ? t.resume : t.startActivity}</span>
                   </>
                 )}
               </button>
@@ -289,10 +269,10 @@ function SortableSportDayCard({
           <div className="mt-3 flex items-center justify-between border-t border-white/5 pt-2.5">
             <div className="flex items-center gap-1.5 text-xs text-zinc-400">
               <Footprints className={`h-4 w-4 ${theme.accentText}`} />
-              <span>Pasos</span>
+              <span>{t.stepsLabel}</span>
               {isRunning && (
                 <span className="ml-1 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-400">
-                  Contando
+                  {t.countingBadge}
                 </span>
               )}
             </div>
@@ -307,16 +287,16 @@ function SortableSportDayCard({
                   steps: Math.max(0, parseInt(e.target.value || '0', 10) || 0),
                 })
               }
-              aria-label="Cantidad de pasos"
+              aria-label={t.stepsAria}
               className="w-24 rounded-lg bg-zinc-800 px-2.5 py-1 text-right font-mono text-sm font-bold text-white outline-none ring-1 ring-white/10 focus:ring-emerald-500/50"
             />
           </div>
         </div>
 
-        {/* Barra de descanso activo si fue iniciado */}
+        {/* Barra de descanso activo */}
         {isResting && (
           <div className="flex items-center justify-between rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-400">
-            <span>Descanso</span>
+            <span>{t.rest}</span>
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -349,12 +329,12 @@ function SortableSportDayCard({
         {/* Cuadro de notas */}
         <label className="block">
           <span className="text-[11px] font-medium uppercase tracking-wide text-zinc-500">
-            Notas / Sensaciones
+            {t.notesLabel}
           </span>
           <textarea
             value={day.notes || ''}
             onChange={(e) => onUpdate({ notes: e.target.value })}
-            placeholder="¿Cómo te fue? (Recorrido, ritmo, sensaciones...)"
+            placeholder={t.notesPlaceholderSport}
             rows={4}
             className="mt-1.5 h-24 w-full resize-y rounded-xl bg-zinc-900/90 px-3 py-2.5 text-xs leading-relaxed text-zinc-100 outline-none ring-1 ring-white/10 placeholder:text-zinc-600 focus:ring-emerald-500/50 transition-all"
           />
@@ -369,13 +349,13 @@ function SortableSportDayCard({
           }`}
         >
           <CheckCircle2 className="h-4 w-4" />
-          <span>{day.finished ? 'Finalizado' : 'Finalizar'}</span>
+          <span>{day.finished ? t.finished : t.finish}</span>
         </button>
 
         {comparison && comparison.hasPrev && (
           <div className="rounded-xl bg-zinc-900/90 p-3 text-xs ring-1 ring-white/10">
             <p className="font-semibold text-zinc-400">
-              Comparado con {comparison.prevLabel}:
+              {t.comparedWith(comparison.prevLabel)}
             </p>
             <div className="mt-1.5 space-y-1">
               <p className="flex items-center gap-1.5 font-medium text-zinc-200">
@@ -387,12 +367,12 @@ function SortableSportDayCard({
                   <Minus className="h-3.5 w-3.5 text-zinc-400" />
                 )}
                 <span>
-                  Tiempo:{' '}
+                  {t.timeLabel}:{' '}
                   {comparison.timeDiff > 0
-                    ? `+${formatDuration(comparison.timeDiff)} (mejor)`
+                    ? `+${formatDuration(comparison.timeDiff)} (${t.better})`
                     : comparison.timeDiff < 0
-                    ? `-${formatDuration(Math.abs(comparison.timeDiff))} (menor)`
-                    : 'igual'}
+                    ? `-${formatDuration(Math.abs(comparison.timeDiff))} (${t.less})`
+                    : t.equal}
                 </span>
               </p>
               <p className="flex items-center gap-1.5 font-medium text-zinc-200">
@@ -404,12 +384,12 @@ function SortableSportDayCard({
                   <Minus className="h-3.5 w-3.5 text-zinc-400" />
                 )}
                 <span>
-                  Pasos:{' '}
+                  {t.stepsLabel}:{' '}
                   {comparison.stepsDiff > 0
-                    ? `+${comparison.stepsDiff.toLocaleString()} (mejor)`
+                    ? `+${comparison.stepsDiff.toLocaleString()} (${t.better})`
                     : comparison.stepsDiff < 0
-                    ? `${comparison.stepsDiff.toLocaleString()} (menor)`
-                    : 'igual'}
+                    ? `${comparison.stepsDiff.toLocaleString()} (${t.less})`
+                    : t.equal}
                 </span>
               </p>
             </div>
@@ -441,6 +421,7 @@ export function SportDetail({
   onDeleteSportDay,
   onReorderSportDays,
 }: Props) {
+  const { t } = useI18n();
   const theme = getSportColor(sport.color);
   const [activeWeekIdx, setActiveWeekIdx] = useState(Math.max(0, sport.weeks.length - 1));
   const [activeDayIdx, setActiveDayIdx] = useState(0);
@@ -449,8 +430,34 @@ export function SportDetail({
   const [confirmDeleteWeek, setConfirmDeleteWeek] = useState(false);
   const [confirmDeleteDayTarget, setConfirmDeleteDayTarget] = useState<SportDayEntry | null>(null);
   const [disableSnap, setDisableSnap] = useState(false);
-
   const [keyboardOpen, setKeyboardOpen] = useState(false);
+
+  const [runningDayId, setRunningDayId] = useState<string | null>(null);
+  const [restingDay, setRestingDay] = useState<{ dayId: string; remaining: number } | null>(null);
+  const [comparisonByDay, setComparisonByDay] = useState<
+    Record<
+      string,
+      {
+        prevLabel: string;
+        timeDiff: number;
+        stepsDiff: number;
+        hasPrev: boolean;
+      }
+    >
+  >({});
+
+  const tabListRef = useRef<HTMLDivElement>(null);
+  const daysCarouselRef = useRef<HTMLDivElement>(null);
+  const snapTimerRef = useRef<number | null>(null);
+  const sportRef = useRef(sport);
+  sportRef.current = sport;
+  const activeWeekIdxRef = useRef(activeWeekIdx);
+  activeWeekIdxRef.current = activeWeekIdx;
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 5 } }),
+  );
 
   useEffect(() => {
     const isInput = (el: EventTarget | null) =>
@@ -489,32 +496,6 @@ export function SportDetail({
       vv?.removeEventListener('resize', onViewportResize);
     };
   }, []);
-  const [runningDayId, setRunningDayId] = useState<string | null>(null);
-  const [restingDay, setRestingDay] = useState<{ dayId: string; remaining: number } | null>(null);
-  const [comparisonByDay, setComparisonByDay] = useState<
-    Record<
-      string,
-      {
-        prevLabel: string;
-        timeDiff: number;
-        stepsDiff: number;
-        hasPrev: boolean;
-      }
-    >
-  >({});
-
-  const tabListRef = useRef<HTMLDivElement>(null);
-  const daysCarouselRef = useRef<HTMLDivElement>(null);
-  const snapTimerRef = useRef<number | null>(null);
-  const sportRef = useRef(sport);
-  sportRef.current = sport;
-  const activeWeekIdxRef = useRef(activeWeekIdx);
-  activeWeekIdxRef.current = activeWeekIdx;
-
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 5 } }),
-  );
 
   useEffect(() => {
     if (activeWeekIdx >= sport.weeks.length) {
@@ -680,7 +661,7 @@ export function SportDetail({
     const newIdx = activeWeek.days.length;
     const newDay: SportDayEntry = {
       id: uid(),
-      label: `Día ${newIdx + 1}`,
+      label: t.dayDefaultLabel(newIdx + 1),
       elapsedSeconds: 0,
       steps: 0,
       restSeconds: 60,
@@ -764,8 +745,8 @@ export function SportDetail({
   const prevAvg = getWeekAverages(prevWeek);
 
   const commitRenameSport = () => {
-    const t = sportTitleDraft.trim();
-    if (t) onRenameSport(t);
+    const trimmed = sportTitleDraft.trim();
+    if (trimmed) onRenameSport(trimmed);
     setRenamingSport(false);
   };
 
@@ -780,7 +761,7 @@ export function SportDetail({
           <button
             onClick={onBack}
             className="-ml-1 rounded-xl p-2 text-zinc-400 transition-colors active:text-white"
-            aria-label="Volver"
+            aria-label={t.backAria}
           >
             <ArrowLeft className="h-5 w-5" />
           </button>
@@ -814,7 +795,7 @@ export function SportDetail({
                 setRenamingSport(true);
               }}
               className="rounded-xl p-2 text-zinc-500 transition-colors active:text-white"
-              aria-label="Renombrar deporte"
+              aria-label={t.renameSportAria}
             >
               <Pencil className="h-4 w-4" />
             </button>
@@ -847,7 +828,7 @@ export function SportDetail({
             <button
               onClick={() => setConfirmDeleteWeek(true)}
               className="shrink-0 rounded-full bg-zinc-800/70 p-2 text-zinc-500 transition-colors active:text-red-400"
-              aria-label="Eliminar semana"
+              aria-label={t.deleteWeekAria}
             >
               <Trash2 className="h-4 w-4" />
             </button>
@@ -859,38 +840,40 @@ export function SportDetail({
       <div className="px-4">
         {sport.weeks.length === 0 && (
           <div className="mt-24 flex flex-col items-center text-center">
-            <p className="text-base font-medium text-zinc-300">Aún no hay semanas</p>
-            <p className="mt-1 text-sm text-zinc-500">
-              Crea tu primera semana con los días de lunes a domingo.
-            </p>
+            <p className="text-base font-medium text-zinc-300">{t.noWeeksTitle}</p>
+            <p className="mt-1 text-sm text-zinc-500">{t.noWeeksSportSub}</p>
             <button
               onClick={() => {
                 onUpdateWeek({
                   id: uid(),
-                  label: 'Semana 1',
-                  days: createDefaultSportDays(),
+                  label: t.weekDefaultLabel(1),
+                  days: createDefaultSportDays(t.defaultWeekDays),
                 });
                 setActiveWeekIdx(0);
               }}
               className={`mt-6 flex items-center gap-2 rounded-xl ${theme.accentBg} px-5 py-2.5 text-sm font-semibold text-white active:opacity-90`}
             >
-              <Plus className="h-4 w-4" /> Crear Semana 1
+              <Plus className="h-4 w-4" /> {t.createWeek1}
             </button>
           </div>
         )}
 
         {activeWeek && (
           <>
-            {/* Resumen semanal y comparación de promedio con semana anterior */}
+            {/* Resumen semanal */}
             {currentAvg && (
               <div className={`mb-3 rounded-2xl ${theme.cardBg} p-3.5 ring-1 ${theme.cardRing}`}>
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-semibold text-zinc-300">
-                    Promedio {activeWeek.label} ({currentAvg.count}{' '}
-                    {currentAvg.count === 1 ? 'día' : 'días'})
+                    {t.weeklyAverage(
+                      activeWeek.label,
+                      currentAvg.count,
+                      currentAvg.count === 1 ? t.daySingular : t.dayPlural,
+                    )}
                   </span>
                   <span className="font-mono font-bold text-white">
-                    {formatDuration(currentAvg.avgSeconds)} · {currentAvg.avgSteps.toLocaleString()} pasos
+                    {formatDuration(currentAvg.avgSeconds)} · {currentAvg.avgSteps.toLocaleString()}{' '}
+                    {t.stepsWord}
                   </span>
                 </div>
 
@@ -899,23 +882,17 @@ export function SportDetail({
                     {(() => {
                       const stepsDelta = currentAvg.avgSteps - prevAvg.avgSteps;
                       const timeDelta = currentAvg.avgSeconds - prevAvg.avgSeconds;
-                      if (stepsDelta > 0) {
-                        return `Esta semana promediaste ${stepsDelta.toLocaleString()} pasos más que la anterior, ¡sigue así!`;
-                      }
-                      if (stepsDelta < 0) {
-                        return `Esta semana promediaste ${Math.abs(stepsDelta).toLocaleString()} pasos menos que la anterior.`;
-                      }
-                      if (timeDelta > 0) {
-                        return `Esta semana promediaste ${formatDuration(timeDelta)} más por sesión que la anterior, ¡sigue así!`;
-                      }
-                      return 'Mantuviste el mismo promedio que la semana anterior.';
+                      if (stepsDelta > 0) return t.avgMoreSteps(stepsDelta.toLocaleString());
+                      if (stepsDelta < 0) return t.avgLessSteps(Math.abs(stepsDelta).toLocaleString());
+                      if (timeDelta > 0) return t.avgMoreTime(formatDuration(timeDelta));
+                      return t.avgSame;
                     })()}
                   </p>
                 )}
               </div>
             )}
 
-            {/* Carrusel Horizontal de Días con Reordenamiento Drag & Drop Horizontal */}
+            {/* Carrusel Horizontal de Días */}
             <DndContext
               sensors={sensors}
               collisionDetection={closestCenter}
@@ -968,7 +945,7 @@ export function SportDetail({
                     className="flex min-h-[380px] w-40 shrink-0 snap-center flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-zinc-700 text-xs font-semibold text-zinc-400 transition-colors active:border-emerald-500/50 active:text-emerald-400"
                   >
                     <Plus className="h-5 w-5" />
-                    <span>Añadir día</span>
+                    <span>{t.newDay}</span>
                   </button>
                 </div>
               </SortableContext>
@@ -979,9 +956,11 @@ export function SportDetail({
               <div className="flex items-start gap-3">
                 <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-400" />
                 <div className="flex-1">
-                  <p className="text-sm font-semibold text-white">Completar {activeWeek.label}</p>
+                  <p className="text-sm font-semibold text-white">
+                    {t.completeWeekTitle(activeWeek.label)}
+                  </p>
                   <p className="mt-0.5 text-xs leading-relaxed text-zinc-400">
-                    Crea la siguiente semana copiando los días configurados con los contadores en cero.
+                    {t.completeGymWeekSub}
                   </p>
                 </div>
               </div>
@@ -992,7 +971,7 @@ export function SportDetail({
                 }}
                 className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 py-2.5 text-sm font-bold text-white transition-all active:scale-[0.98] active:bg-emerald-600"
               >
-                <CheckCircle2 className="h-4 w-4" /> Completar Semana
+                <CheckCircle2 className="h-4 w-4" /> {t.completeWeekBtn}
               </button>
             </div>
           </>
@@ -1017,7 +996,7 @@ export function SportDetail({
                 if (safeDayIdx > 0) scrollToDayIndex(safeDayIdx - 1);
               }}
               disabled={safeDayIdx <= 0}
-              aria-label="Día anterior"
+              aria-label={t.prevDayAria}
               className="flex h-9 w-11 items-center justify-center rounded-full bg-zinc-800 text-zinc-100 transition-colors active:bg-zinc-700 disabled:opacity-25"
             >
               <ChevronLeft className="h-5 w-5" />
@@ -1035,7 +1014,7 @@ export function SportDetail({
                 if (safeDayIdx < totalSlides - 1) scrollToDayIndex(safeDayIdx + 1);
               }}
               disabled={safeDayIdx >= totalSlides - 1}
-              aria-label="Día siguiente"
+              aria-label={t.nextDayAria}
               className="flex h-9 w-11 items-center justify-center rounded-full bg-zinc-800 text-zinc-100 transition-colors active:bg-zinc-700 disabled:opacity-25"
             >
               <ChevronRight className="h-5 w-5" />
@@ -1047,9 +1026,9 @@ export function SportDetail({
       {/* Confirmación cuando el día a eliminar tiene datos */}
       {confirmDeleteDayTarget && activeWeek && (
         <ConfirmDialog
-          title="Eliminar día con registros"
-          message={`"${confirmDeleteDayTarget.label}" tiene datos guardados. Se enviará a la papelera.`}
-          confirmLabel="Sí, eliminar"
+          title={t.deleteSportDayTitle}
+          message={t.deleteSportDayMsg(confirmDeleteDayTarget.label)}
+          confirmLabel={t.yesDeleteDay}
           onConfirm={() => {
             if (runningDayId === confirmDeleteDayTarget.id) setRunningDayId(null);
             onDeleteSportDay(activeWeek.id, confirmDeleteDayTarget.id);
@@ -1061,9 +1040,9 @@ export function SportDetail({
 
       {confirmDeleteWeek && activeWeek && (
         <ConfirmDialog
-          title="Eliminar semana"
-          message={`Se borrará "${activeWeek.label}" con todos sus registros.`}
-          confirmLabel="Eliminar"
+          title={t.deleteWeekTitle}
+          message={t.deleteSportWeekMsg(activeWeek.label)}
+          confirmLabel={t.delete}
           onConfirm={() => {
             onDeleteWeek(activeWeek.id);
             setConfirmDeleteWeek(false);

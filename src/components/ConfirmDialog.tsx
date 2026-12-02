@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { useI18n } from '@/lib/i18n';
 
 interface Props {
   title: string;
@@ -8,7 +9,9 @@ interface Props {
   onCancel: () => void;
 }
 
-export function ConfirmDialog({ title, message, confirmLabel = 'Eliminar', onConfirm, onCancel }: Props) {
+export function ConfirmDialog({ title, message, confirmLabel, onConfirm, onCancel }: Props) {
+  const { t } = useI18n();
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onCancel();
@@ -28,13 +31,13 @@ export function ConfirmDialog({ title, message, confirmLabel = 'Eliminar', onCon
             onClick={onCancel}
             className="flex-1 rounded-xl bg-zinc-800 py-2.5 text-sm font-medium text-zinc-200 transition-colors active:bg-zinc-700"
           >
-            Cancelar
+            {t.cancel}
           </button>
           <button
             onClick={onConfirm}
             className="flex-1 rounded-xl bg-red-500/90 py-2.5 text-sm font-semibold text-white transition-colors active:bg-red-600"
           >
-            {confirmLabel}
+            {confirmLabel ?? t.delete}
           </button>
         </div>
       </div>

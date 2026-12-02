@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { useI18n } from '@/lib/i18n';
 
 export interface ToastState {
   id: number;
@@ -12,6 +13,7 @@ interface Props {
 }
 
 export function Toast({ toast, onDismiss }: Props) {
+  const { t } = useI18n();
   const timerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -36,12 +38,12 @@ export function Toast({ toast, onDismiss }: Props) {
             }}
             className="rounded-lg bg-emerald-500 px-3 py-1.5 text-sm font-semibold text-white transition-colors active:bg-emerald-600"
           >
-            Deshacer
+            {t.undo}
           </button>
           <button
             onClick={onDismiss}
             className="rounded-lg p-1.5 text-zinc-400 transition-colors active:text-zinc-200"
-            aria-label="Cerrar"
+            aria-label={t.closeAria}
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
               <path d="M18 6 6 18M6 6l12 12" />

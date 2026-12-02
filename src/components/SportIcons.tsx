@@ -1,17 +1,29 @@
+import type { Translations } from '@/lib/i18n';
+
 export interface SportIconOption {
   id: string;
-  label: string;
+  labelKey: keyof Pick<
+    Translations,
+    | 'iconSoccer'
+    | 'iconWalking'
+    | 'iconBike'
+    | 'iconTreadmill'
+    | 'iconSwimming'
+    | 'iconRugby'
+    | 'iconVolleyball'
+    | 'iconBasketball'
+  >;
 }
 
 export const SPORT_ICON_OPTIONS: SportIconOption[] = [
-  { id: 'soccer', label: 'Fútbol' },
-  { id: 'walking', label: 'Caminata' },
-  { id: 'bike', label: 'Bicicleta' },
-  { id: 'treadmill', label: 'Caminadora' },
-  { id: 'swimming', label: 'Natación' },
-  { id: 'rugby', label: 'Rugby' },
-  { id: 'volleyball', label: 'Vóley' },
-  { id: 'basketball', label: 'Básquet' },
+  { id: 'soccer', labelKey: 'iconSoccer' },
+  { id: 'walking', labelKey: 'iconWalking' },
+  { id: 'bike', labelKey: 'iconBike' },
+  { id: 'treadmill', labelKey: 'iconTreadmill' },
+  { id: 'swimming', labelKey: 'iconSwimming' },
+  { id: 'rugby', labelKey: 'iconRugby' },
+  { id: 'volleyball', labelKey: 'iconVolleyball' },
+  { id: 'basketball', labelKey: 'iconBasketball' },
 ];
 
 export function SportIcon({

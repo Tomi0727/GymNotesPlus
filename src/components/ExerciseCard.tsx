@@ -3,6 +3,7 @@ import { GripVertical, Trash2, Play } from 'lucide-react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import type { Exercise } from '@/types';
+import { useI18n } from '@/lib/i18n';
 import { ToggleSwitch } from './ToggleSwitch';
 import { SetList } from './SetList';
 import { ApproxSets } from './ApproxSets';
@@ -19,9 +20,10 @@ interface Props {
 }
 
 export function ExerciseCard({ exercise, index, prev, onChange, onDelete }: Props) {
+  const { t } = useI18n();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [restTime, setRestTime] = useState<number | null>(null);
-  const [restLabel, setRestLabel] = useState<'Serie' | 'Aproximación'>('Serie');
+  const [restKind, setRestKind] = useState<'set' | 'approx'>('set');
   const restBarRef = useRef<HTMLDivElement>(null);
 
   const defaultRest = exercise.restSeconds ?? 120;
@@ -63,8 +65,8 @@ export function ExerciseCard({ exercise, index, prev, onChange, onDelete }: Prop
     }
   }, [restTime !== null]);
 
-  const startRest = (seconds: number, label: 'Serie' | 'Aproximación') => {
-    setRestLabel(label);
+  const startRest = (seconds: number, kind: 'set' | 'approx') => {
+    setRestKind(kind);
     setRestTime(seconds);
   };
 
@@ -94,7 +96,7 @@ export function ExerciseCard({ exercise, index, prev, onChange, onDelete }: Prop
         <input
           value={exercise.title}
           onChange={(e) => onChange({ title: e.target.value })}
-          placeholder="Nombre del ejercicio"
+          placeholder={t.exercisePlaceholder}
           autoComplete="off"
           className="min-w-0 flex-1 bg-transparent text-[15px] font-semibold text-white outline-none placeholder:text-zinc-600"
         />
@@ -105,16 +107,16 @@ export function ExerciseCard({ exercise, index, prev, onChange, onDelete }: Prop
             seconds={exercise.restSeconds}
             defaultSeconds={120}
             onChange={(restSeconds) => onChange({ restSeconds })}
-            ariaLabel="Tiempo de descanso entre series"
-            title="Descanso entre series efectivas"
+            ariaLabel={t.restBetweenSetsAria}
+            title={t.restBetweenSetsTitle}
             variant="emerald"
           />
           <button
             type="button"
-            onClick={() => startRest(defaultRest, 'Serie')}
-            className="flex items-center justify-center border-l border-emerald-500/20 px-2 py-1.5 text-emerald-400 hover:bg-emerald-500/20 active:scale-95 transition-all"
-            title="Iniciar descanso manualmente"
-            aria-label="Iniciar descanso manualmente"
+            onClick={() => startRest(defaultRest, 'set')}
+            className="flex items-center justify-center border-l border-emerald-500/20 px-2 py-1.5 text-emerald-400 transition-all hover:bg-emerald-500/20 active:scale-95"
+            title={t.startRestManual}
+            aria-label={t.startRestManual}
           >
             <Play className="h-3 w-3 fill-current" />
           </button>
@@ -123,18 +125,18 @@ export function ExerciseCard({ exercise, index, prev, onChange, onDelete }: Prop
         <button
           type="button"
           onClick={() => setConfirmingDelete(true)}
-          aria-label="Eliminar ejercicio"
+          aria-label={t.deleteExerciseAria}
           className="shrink-0 rounded-lg p-1.5 text-zinc-600 transition-colors active:text-red-400"
         >
           <Trash2 className="h-4 w-4" />
         </button>
       </div>
 
-      {/* Switch visual de series pesada/livianas (no destructivo) */}
+      {/* Switch visual de series pesada/livianas */}
       <div className="flex items-center justify-between gap-3 border-b border-white/5 px-3 py-2.5">
         <div className="min-w-0">
           <p className="text-[11px] font-medium uppercase tracking-wide text-zinc-500">
-            {exercise.dualMode ? 'Pesada + livianas' : 'Series generales'}
+            {exercise.dualMode ? t.dualModeOn : t.dualModeOff}
           </p>
         </div>
         <ToggleSwitch
@@ -157,7 +159,7 @@ export function ExerciseCard({ exercise, index, prev, onChange, onDelete }: Prop
             });
             if (newlyCompleted) {
               triggerSetCompleteFeedback();
-              startRest(defaultRest, 'Serie');
+              startRest(defaultRest, 'set');
             }
             onChange({ sets });
           }}
@@ -177,13 +179,13 @@ export function ExerciseCard({ exercise, index, prev, onChange, onDelete }: Prop
             });
             if (newlyCompleted) {
               triggerSetCompleteFeedback();
-              startRest(defaultApproxRest, 'Aproximación');
+              startRest(defaultApproxRest, 'approx');
             }
             onChange({ approxSets });
           }}
         />
 
-        {/* Timer de descanso activo (+15s / -15s solo alteran la cuenta actual) */}
+        {/* Timer de descanso activo */}
         {restTime !== null && (
           <div
             ref={restBarRef}
@@ -194,7 +196,9 @@ export function ExerciseCard({ exercise, index, prev, onChange, onDelete }: Prop
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
                 <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500"></span>
               </span>
-              <span>Descanso ({restLabel})</span>
+              <span>
+                {t.rest} ({restKind === 'set' ? t.restLabelSet : t.restLabelApprox})
+              </span>
             </div>
             <div className="flex items-center gap-2">
               <button
@@ -231,18 +235,15 @@ export function ExerciseCard({ exercise, index, prev, onChange, onDelete }: Prop
           </div>
         )}
 
-        {/* Cuadro de notas agrandado */}
+        {/* Cuadro de notas */}
         <label className="mt-4 block">
           <span className="text-[11px] font-medium uppercase tracking-wide text-zinc-500">
-            Notas / Sensaciones
+            {t.notesLabel}
           </span>
           <textarea
             value={exercise.notes || ''}
             onChange={(e) => onChange({ notes: e.target.value })}
-            placeholder={
-              prev?.notes?.trim() ||
-              '¿Cómo te fue? (Toca la esquina inferior derecha para agrandar la caja de texto)'
-            }
+            placeholder={prev?.notes?.trim() || t.notesPlaceholderGym}
             rows={4}
             className="mt-1.5 h-24 w-full resize-y rounded-xl bg-zinc-900/90 px-3 py-2.5 text-xs leading-relaxed text-zinc-100 outline-none ring-1 ring-white/10 placeholder:text-zinc-600 focus:ring-emerald-500/50 transition-all"
           />
@@ -252,21 +253,21 @@ export function ExerciseCard({ exercise, index, prev, onChange, onDelete }: Prop
       {/* Cartel de confirmación de eliminación */}
       {confirmingDelete && (
         <div className="flex items-center justify-between gap-2 border-t border-red-500/20 bg-red-500/10 px-3 py-2.5 animate-scale-in">
-          <span className="text-xs text-red-300">Se enviará a la papelera</span>
+          <span className="text-xs text-red-300">{t.sentToTrash}</span>
           <div className="flex gap-2">
             <button
               type="button"
               onClick={() => setConfirmingDelete(false)}
               className="rounded-lg bg-zinc-700 px-3 py-1.5 text-xs font-medium text-zinc-200 active:bg-zinc-600"
             >
-              No
+              {t.no}
             </button>
             <button
               type="button"
               onClick={onDelete}
               className="rounded-lg bg-red-500 px-3 py-1.5 text-xs font-semibold text-white active:bg-red-600"
             >
-              Sí, borrar
+              {t.yesDelete}
             </button>
           </div>
         </div>
